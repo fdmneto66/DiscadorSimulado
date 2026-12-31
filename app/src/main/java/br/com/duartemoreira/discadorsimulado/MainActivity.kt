@@ -3,6 +3,7 @@ package br.com.duartemoreira.discadorsimulado
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -11,6 +12,7 @@ import android.view.Gravity
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -18,27 +20,21 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val numero = StringBuilder()
     private var discando = false
-
     private lateinit var visor: TextView
 
     private val fundo = Color.BLACK
     private val corTexto = Color.WHITE
-    private val corTecla = Color.TRANSPARENT
-    private val verde = Color.rgb(48, 190, 105)
+    private val verde = Color.rgb(8, 171, 101)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         window.statusBarColor = fundo
         window.navigationBarColor = fundo
         window.decorView.systemUiVisibility = 0
 
-        // Android 15 aplica edge-to-edge automaticamente para apps com targetSdk 35.
-        // Reservamos manualmente as barras do sistema para manter a navegação do app acima delas.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
         }
-
         montarTela()
     }
 
@@ -91,7 +87,6 @@ class MainActivity : Activity() {
         val teclado = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-
         val linhas = listOf(
             listOf("1" to "", "2" to "ABC", "3" to "DEF"),
             listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"),
@@ -104,20 +99,14 @@ class MainActivity : Activity() {
                 columnCount = 3
                 useDefaultMargins = false
             }
-
             linha.forEach { (digito, letras) ->
-                val botao = Button(this).apply {
-                    text = if (letras.isEmpty()) digito else "$digito\n$letras"
-                    textSize = if (letras.isEmpty()) 23f else 20f
-                    setTextColor(corTexto)
-                    isAllCaps = false
-
-                    // As teclas ficam sem preenchimento, deixando o fundo preto aparente.
-                    setBackgroundColor(corTecla)
-                    backgroundTintList = null
-                    elevation = 0f
-                    stateListAnimator = null
-
+                val tecla = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    isFocusable = true
+                    setBackgroundColor(Color.TRANSPARENT)
+                    contentDescription = if (letras.isBlank()) digito else "$digito, $letras"
                     setOnClickListener {
                         if (!discando) {
                             numero.append(digito)
@@ -126,18 +115,38 @@ class MainActivity : Activity() {
                     }
                 }
 
+                val numeroTexto = TextView(this).apply {
+                    text = digito
+                    textSize = 46f
+                    gravity = Gravity.CENTER
+                    setTextColor(corTexto)
+                    includeFontPadding = false
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                tecla.addView(numeroTexto, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+                if (letras.isNotEmpty()) {
+                    val letrasTexto = TextView(this).apply {
+                        text = letras
+                        textSize = 11f
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.LTGRAY)
+                        includeFontPadding = false
+                        letterSpacing = 0.12f
+                    }
+                    tecla.addView(letrasTexto, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
+                }
+
                 val lp = GridLayout.LayoutParams().apply {
                     width = 0
-                    height = dp(66)
+                    height = dp(80)
                     columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                    setMargins(dp(5), dp(4), dp(5), dp(4))
+                    setMargins(dp(5), dp(3), dp(5), dp(3))
                 }
-                grade.addView(botao, lp)
+                grade.addView(tecla, lp)
             }
-
             teclado.addView(grade)
         }
-
         areaDiscagem.addView(teclado)
 
         val acoes = LinearLayout(this).apply {
@@ -161,18 +170,25 @@ class MainActivity : Activity() {
             }
         }
 
-        val chamar = Button(this).apply {
-            text = "●"
-            textSize = 25f
-            setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(verde))
+        val chamar = ImageView(this).apply {
+            setImageResource(R.drawable.ic_phone_white)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(17), dp(17), dp(17), dp(17))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(verde)
+            }
+            contentDescription = "Discar"
+            isClickable = true
+            isFocusable = true
             setOnClickListener { simularDiscagem() }
         }
 
-        acoes.addView(apagar, LinearLayout.LayoutParams(dp(70), dp(60)))
-        acoes.addView(chamar, LinearLayout.LayoutParams(dp(76), dp(60)))
-        areaDiscagem.addView(acoes)
+        acoes.addView(apagar, LinearLayout.LayoutParams(dp(70), dp(64)))
+        acoes.addView(chamar, LinearLayout.LayoutParams(dp(64), dp(64)))
+        areaDiscagem.addView(acoes, LinearLayout.LayoutParams(-1, dp(72)))
 
+        // O teclado permanece visível durante a mensagem "Discando...".
         raiz.addView(areaDiscagem, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val navegacao = LinearLayout(this).apply {
@@ -180,7 +196,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(4))
         }
-
         listOf("⌨\nTeclado", "◷\nRecentes", "♙\nContatos").forEachIndexed { indice, rotulo ->
             val item = TextView(this).apply {
                 text = rotulo
@@ -192,7 +207,6 @@ class MainActivity : Activity() {
             }
             navegacao.addView(item)
         }
-
         raiz.addView(navegacao)
         setContentView(raiz)
 
@@ -213,10 +227,8 @@ class MainActivity : Activity() {
 
     private fun simularDiscagem() {
         if (numero.isEmpty() || discando) return
-
         discando = true
         visor.text = "Discando..."
-
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
             numero.clear()
@@ -226,9 +238,7 @@ class MainActivity : Activity() {
     }
 
     private fun atualizarVisor() {
-        if (!discando) {
-            visor.text = numero.toString()
-        }
+        if (!discando) visor.text = numero.toString()
     }
 
     private fun dp(valor: Int): Int =
